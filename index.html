@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Sonic Tunes – Platform</title>
+<style>
+body{background:#0b0b0b;color:white;font-family:Arial;margin:0;}
+header{background:#111;padding:15px;text-align:center;font-size:26px;color:#00ffb3;font-weight:bold;}
+.navbar{background:#222;padding:10px;text-align:center;}
+.navbar button{margin:0 10px;padding:8px 15px;border:none;border-radius:6px;background:#00ffb3;color:black;cursor:pointer;font-weight:bold;}
+.container{max-width:900px;margin:auto;padding:20px;}
+input,select{width:100%;padding:10px;margin-top:8px;border:none;border-radius:6px;background:#222;color:white;}
+button{padding:8px;margin-top:5px;border:none;border-radius:6px;background:#00ffb3;cursor:pointer;}
+.card{background:#161616;padding:20px;border-radius:12px;margin-top:20px;}
+img{max-width:150px;border-radius:8px;margin-top:10px;}
+audio{width:100%;margin-top:5px;}
+.song{border-bottom:1px solid #333;padding:10px;}
+.verified{color:#00bfff;font-weight:bold;margin-left:5px;}
+.blueverify{color:#1e90ff;font-weight:bold;margin-left:5px;}
+.online{color:#00ff00;margin-right:5px;}
+</style>
+</head>
+<body>
+
+<header>🎧 Sonic Tunes</header>
+<div class="navbar">
+<button onclick="goHome()">🏠 Home</button>
+</div>
+
+<div class="container">
+
+<!-- SIGNUP FORM -->
+<div id="signup" class="card">
+<h2>Sign Up</h2>
+<input id="signupUser" placeholder="Username">
+<input id="signupPass" type="password" placeholder="Password">
+<select id="signupRole">
+<option value="listener">Listener</option>
+<option value="artist">Artist</option>
+</select>
+<button onclick="signup()">Sign Up</button>
+</div>
+
+<!-- LOGIN FORM -->
+<div id="login" class="card">
+<h2>Login</h2>
+<input id="loginUser" placeholder="Username">
+<input id="loginPass" type="password" placeholder="Password">
+<select id="loginRole">
+<option value="listener">Listener</option>
+<option value="artist">Artist</option>
+<option value="admin">Admin</option>
+</select>
+<button onclick="login()">Login</button>
+</div>
+
+<!-- ADMIN DASHBOARD -->
+<div id="accountDashboard" class="card" style="display:none;">
+<h2>All Accounts</h2>
+<div id="allAccounts"></div>
+</div>
+
+<div id="adminPanel" class="card" style="display:none;">
+<h2>Upload Song (Admin)</h2>
+<input id="songTitle" placeholder="Song Title">
+<select id="songArtistSelect"></select>
+<label>Choose Audio File:</label>
+<input type="file" id="songFile" accept="audio/*">
+<label>Choose Cover Image:</label>
+<input type="file" id="coverFile" accept="image/*">
+<br>
+<button onclick="uploadSong()">Upload Song</button>
+<div id="songList"></div>
+</div>
+
+<div id="bluePanel" class="card" style="display:none;">
+<h2>Apply Blue Verification</h2>
+<input id="blueUser" placeholder="Username">
+<button onclick="applyBlue()">Apply Blue Tick</button>
+</div>
+
+<div id="trendingPanel" class="card" style="display:none;">
+<h2>Mark Trending Songs</h2>
+<div id="allSongsForTrending"></div>
+</div>
+
+<div id="trendingList" class="card" style="display:none;"></div>
+
+<!-- USER DASHBOARD -->
+<div id="userDashboard" class="card" style="display:none;">
+<h2>Your Songs / Library</h2>
+<div id="userSongs"></div>
+</div>
+
+</div>
+
+<script>
+// ===== USERS, SONGS, ONLINE =====
+let users = JSON.parse(localStorage.getItem('users')) || {};
+let songs = JSON.parse(localStorage.getItem('songs')) || [];
+let onlineUsers = JSON.parse(localStorage.getItem('onlineUsers')) || {};
+let currentUser = "";
+let currentRole = "";
+
+// ===== GO HOME =====
+function goHome(){ location.reload(); }
+
+// ===== SIGNUP =====
+function signup(){
+  let u=document.getElementById('signupUser').value;
+  let p=document.getElementById('signupPass').value;
+  let r=document.getElementById('signupRole').value;
+  if(!u||!p){alert("Enter username & password");return;}
+  if(users[u]){alert("Username exists"); return;}
+  users[u]={password:p,role:r,verified:false,blueVerified:false,created:new Date().toLocaleString()};
+  localStorage.setItem('users',JSON.stringify(users));
+  alert("Account created! Wait for admin verification.");
+}
+
+// ===== LOGIN =====
+function login(){
+  let u=document.getElementById('loginUser').value;
+  let p=document.getElementById('loginPass').value;
+  let r=document.getElementById('loginRole').value;
+  currentUser=u; currentRole=r;
+
+  if(r==="admin"){
+    if(u==="Ericval6339" && p==="ericval6339"){onlineUsers[u]=true; localStorage.setItem('onlineUsers',JSON.stringify(onlineUsers)); showAdminPanels();}
+    else{alert("Admin login failed");} return;
+  }
+
+  if(!users[u] || users[u].password!=p){alert("Login failed"); return;}
+  if(!users[u].verified){alert("Account not verified by admin"); return;}
+  onlineUsers[u]=true; localStorage.setItem('onlineUsers',JSON.stringify(onlineUsers));
+
+  document.getElementById('login').style.display="none";
+  document.getElementById('signup').style.display="none";
+  document.getElementById('trendingList').style.display="block";
+  document.getElementById('userDashboard').style.display="block";
+
+  if(r=="listener"){renderListenerSongs();}
+  if(r=="artist"){renderArtistSongs(u);}
+}
+
+// ===== ADMIN PANELS =====
+function showAdminPanels(){
+  document.getElementById('login').style.display="none";
+  document.getElementById('signup').style.display="none";
+  document.getElementById('accountDashboard').style.display="block";
+  document.getElementById('adminPanel').style.display="block";
+  document.getElementById('bluePanel').style.display="block";
+  document.getElementById('trendingPanel').style.display="block";
+  document.getElementById('trendingList').style.display="block";
+  renderAccounts(); renderSongs(); renderTrendingPanel(); populateArtistSelect();
+}
+
+// ===== ACCOUNTS =====
+function renderAccounts(){
+  let container=document.getElementById('allAccounts'); container.innerHTML="";
+  for(let u in users){
+    let user=users[u];
+    let onlineDot = onlineUsers[u]?"<span class='online'>●</span>":"";
+    let verifiedIcon = user.verified?"<span class='verified'>✔️</span>":"❌";
+    let blueIcon = user.blueVerified?"<span class='blueverify'>💙</span>":"";
+    let div=document.createElement('div'); div.className="account";
+    div.innerHTML=`<div style="display:flex;align-items:center;">${onlineDot}<b>${u}</b> (${user.role})<br>
+      Created: ${user.created}<br>
+      Verified: ${verifiedIcon} ${blueIcon}</div>
+      <div><button onclick="deleteUser('${u}')">Delete</button>${user.verified?"":`<button onclick="verify('${u}')">✔️</button>`}</div>`;
+    container.appendChild(div);
+  }
+}
+function deleteUser(u){if(confirm("Delete "+u+"?")){delete users[u];localStorage.setItem('users',JSON.stringify(users)); renderAccounts();}}
+function verify(u){users[u].verified=true;localStorage.setItem('users',JSON.stringify(users)); renderAccounts();}
+function applyBlue(){let u=document.getElementById('blueUser').value;if(!users[u]){alert("User not found"); return;} users[u].blueVerified=true; localStorage.setItem('users',JSON.stringify(users)); renderAccounts();}
+
+// ===== SONGS =====
+function populateArtistSelect(){let sel=document.getElementById('songArtistSelect'); sel.innerHTML=""; for(let u in users){if(users[u].role=="artist") sel.innerHTML+="<option value='"+u+"'>"+u+"</option>";}}
+function uploadSong(){let title=document.getElementById('songTitle').value; let artist=document.getElementById('songArtistSelect').value; let songFile=document.getElementById('songFile').files[0]; let coverFile=document.getElementById('coverFile').files[0]; if(!title||!artist||!songFile){alert("Title, artist, audio required"); return;} let reader=new FileReader(); reader.onload=function(e){let audioData=e.target.result; if(coverFile){let readerC=new FileReader(); readerC.onload=function(ev){saveSong(title,artist,audioData,ev.target.result);}; readerC.readAsDataURL(coverFile);} else saveSong(title,artist,audioData,null);} ; reader.readAsDataURL(songFile);}
+function saveSong(title,artist,audioData,coverData){songs.push({title,artist,audioData,coverData,streams:0,likes:0,trending:false}); localStorage.setItem('songs',JSON.stringify(songs)); alert("Song uploaded!"); renderSongs(); renderTrendingPanel(); renderTrendingList();}
+function renderSongs(){let list=document.getElementById('songList'); list.innerHTML=""; songs.forEach(s=>{let user=users[s.artist]||{}; let blueIcon=user.blueVerified?"<span class='blueverify'>💙</span>":""; let div=document.createElement('div'); div.className="songCard"; div.innerHTML=`${s.title} - ${s.artist} ${blueIcon}<br>${s.coverData?`<img src="${s.coverData}">`:""}<br><audio controls src="${s.audioData}"></audio> Streams: ${s.streams} | Likes: ${s.likes}`; list.appendChild(div);});}
+function renderTrendingPanel(){let container=document.getElementById('allSongsForTrending'); container.innerHTML=""; songs.forEach((s,index)=>{let div=document.createElement('div'); div.className="songCard"; let isTrending=s.trending?"✅ Trending":""; div.innerHTML=`${s.title} - ${s.artist} ${isTrending} <button onclick="toggleTrending(${index})">${s.trending?"Unmark Trending":"Mark Trending"}</button>`; container.appendChild(div);});}
+function toggleTrending(index){songs[index].trending=!songs[index].trending; localStorage.setItem('songs',JSON.stringify(songs)); renderTrendingPanel(); renderTrendingList();}
+function renderTrendingList(){let container=document.getElementById('trendingList'); container.innerHTML="<h2>Top Trending Songs</h2>"; let trendingSongs=songs.filter(s=>s.trending).slice(0,10); trendingSongs.forEach(s=>{let div=document.createElement('div'); div.className="songCard"; let user=users[s.artist]||{}; let blueIcon=user.blueVerified?"<span class='blueverify'>💙</span>":""; div.innerHTML=`${s.title} - ${s.artist} ${blueIcon}<br>${s.coverData?`<img src="${s.coverData}">`:""}<br><audio controls src="${s.audioData}"></audio>`; container.appendChild(div);});}
+
+// ===== USER DASHBOARD =====
+function renderListenerSongs(){let container=document.getElementById('userSongs'); container.innerHTML="<h3>All Songs</h3>"; songs.forEach(s=>{let div=document.createElement('div'); div.className="song"; let user=users[s.artist]||{}; let blueIcon=user.blueVerified?"<span class='blueverify'>💙</span>":""; div.innerHTML=`<b>${s.title}</b> - ${s.artist} ${blueIcon}<br>${s.coverData?`<img src="${s.coverData}">`:""}<br><audio controls src="${s.audioData}"></audio><br>Streams: ${s.streams||0} | Likes: ${s.likes||0}`; container.appendChild(div);});}
+function renderArtistSongs(u){let container=document.getElementById('userSongs'); container.innerHTML="<h3>Your Songs</h3>"; songs.filter(s=>s.artist===u).forEach(s=>{let div=document.createElement('div'); div.className="songCard"; let blueIcon=users[u].blueVerified?"<span class='blueverify'>💙</span>":""; let trendingIcon=s.trending?"✅ Trending":""; div.innerHTML=`${s.title} ${blueIcon} ${trendingIcon}<br>${s.coverData?`<img src="${s.coverData}">`:""}<br><audio controls src="${s.audioData}"></audio> Streams: ${s.streams||0} | Likes: ${s.likes||0}`; container.appendChild(div);});}
+</script>
+</body>
+</html>
